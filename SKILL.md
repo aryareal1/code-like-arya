@@ -197,5 +197,4 @@ with two blank lines to match file structure guidelines.
 
 When working within a specific framework, load and apply the corresponding reference file on top of these core guidelines:
 
-* **ElysiaJS:** @refs/elysia.md
-* **SvelteKit:** @refs/sveltekit.md
+* **ElysiaJS:** [@refs/elysia.md](./refs/elysia.md)
