@@ -141,6 +141,31 @@ export function calculateTotal(items: number[]) {
 * **Type Imports:** Always use the `type` keyword when importing types or interfaces (e.g., `import { type User } from './types'` or `import type { User } from './types'`).
 * **Self-Documenting Code:** Avoid unnecessary or obvious comments. Write expressive, descriptive variable and function names so the code explains its own intent without comments.
 
+## Git Commit Guidelines
+Follow the **Conventional Commits** specification whenever generating commit messages:
+
+* **Format:** `<type>(<optional-scope>): <short description>` (e.g., `feat: add user id generator`, `fix(auth): handle expired token`).
+* **Subject Line Rules:**
+  * Must be written in **all lowercase** (no capitalized first letter, no trailing period).
+  * Keep it **short and concise** (imperative mood, ideally under 50 characters).
+* **Body / Description:** If more context, reasoning, or a list of changes is needed, leave **one blank line** after the subject and write the detailed explanation in the commit body.
+
+**Good vs. Bad:**
+```text
+# ❌ Bad
+Feat: Add new user ID generator function and update constants.
+
+# ✅ Good (simple)
+feat: add user id generator
+
+# ✅ Good (with detailed description)
+refactor(utils): group declarations by kind
+
+Move all constants to the top and local types to the bottom
+with two blank lines to match file structure guidelines.
+
+```
+
 ## Framework-Specific Guidelines
 
 When working within a specific framework, load and apply the corresponding reference file on top of these core guidelines:
