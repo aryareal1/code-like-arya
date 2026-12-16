@@ -10,11 +10,27 @@ Follow these personal coding conventions and taste guidelines strictly whenever 
 ## Core TypeScript Guidelines
 
 ### 1. File Organization & Architecture
-- **Configuration Constants (`constants.ts`):** Place constants in `constants.ts` **only** if they are meant to be configurable by developers (e.g., app settings, limits, default roles). Internal or non-configurable constants belong inside the main implementation file.
+- **Global vs. Local Constants:**
+  - **Global / Fixed Constants (`SCREAMING_SNAKE_CASE`):** Any constant with a static, fixed value must use `SCREAMING_SNAKE_CASE` and be placed either in `constants.ts` or inside the utility module (`utils.ts` or `utils/*.ts`) where it belongs. Do **NOT** declare fixed `SCREAMING_SNAKE_CASE` constants inside regular feature/implementation files.
+  - **File-Specific / Dynamic Constants (`camelCase`):** Constants whose values are resolved dynamically at runtime (e.g., from `process.env`, file reads, or function calls) must use `camelCase` and may be declared directly inside the specific file where they are used.
   - **Pure Data Only:** Never declare functions (helper functions, factories, or callbacks) inside `constants.ts` or any framework/library config files (e.g., `vite.config.ts`, `svelte.config.js`, `tailwind.config.ts`). Keep config files strictly declarative; extract any needed logic into separate utility files.
 - **Types & Interfaces (`types.ts`):** Place shared/global types and interfaces in `types.ts`.
   - *Exception:* Lightweight types used only within a single specific file stay at the **very bottom** of that file.
 - **Directory Placement:** Adapt `constants.ts` and `types.ts` placement to match the existing project structure (e.g., per-feature or global). For a brand-new project without a framework-specific structure yet, create a single global `constants.ts` and `types.ts` at the source root.
+
+**Good Example (Global vs. Dynamic Constants):**
+```ts
+// constants.ts (fixed, global)
+export const APP_VERSION = '1.0.0';
+
+// main.ts (dynamic, file-specific)
+import fs from 'node:fs';
+import { APP_VERSION } from './constants';
+
+const version = process.env.VERSION || APP_VERSION;
+const color = JSON.parse(fs.readFileSync('config.json', 'utf8')).color;
+
+```
 
 ### 2. File Structure & Section Separators
 - **Vertical Grouping (Applies Everywhere):** Group declarations strictly by kind from top to bottom—**never** interleave `const`, `function`, and `type` / `interface`:
@@ -164,9 +180,23 @@ const counter = {
 ```
 
 ### 5. Imports & Documentation
+- **Type Imports:** Always use the `type` keyword when importing types or interfaces (e.g., `import { type User } from './types'` or `import type { User } from './types'`).
+- **Self-Documenting Code:** Avoid unnecessary or obvious inline comments in regular code. Write expressive, descriptive variable and function names so the code explains its own intent.
+- **JSDoc for Utilities & Helpers:** Every function declared inside `utils.ts` or `utils/*.ts` **must** include a JSDoc block (`/** ... */`) containing a short description, parameter descriptions (`@params`), and an optional `@returns` tag when the return value needs clarification. Do **NOT** include TypeScript type annotations inside JSDoc tags.
 
-* **Type Imports:** Always use the `type` keyword when importing types or interfaces (e.g., `import { type User } from './types'` or `import type { User } from './types'`).
-* **Self-Documenting Code:** Avoid unnecessary or obvious comments. Write expressive, descriptive variable and function names so the code explains its own intent without comments.
+**Good Example (Utility Function JSDoc):**
+```ts
+/**
+ * Calculates the total of two numbers.
+ * @params a First number to add
+ * @params b Second number to add
+ * @returns The combined sum of both numbers
+ */
+export function sum(a: number, b: number) {
+  return a + b;
+}
+
+```
 
 ## Git Commit Guidelines
 Follow the **Conventional Commits** specification whenever generating commit messages:
