@@ -10,7 +10,7 @@ src/
   index.ts          # Server entrypoint (imports app and calls .listen)
   app.ts            # Main Elysia app instance (chains plugins and routes)
   lib/              # Shared helpers, utils, configs, and client libraries
-    constants.ts    # Developer-configurable constants
+    constants.ts    # Global fixed constants (SCREAMING_SNAKE_CASE)
     types.ts        # Shared/global types and interfaces
     utils.ts        # Multi-purpose utilities (or modular under lib/utils/)
     db/
@@ -18,7 +18,7 @@ src/
     redis/
   plugins/          # Elysia plugins (macros, auth guards, middleware)
   routes/           # Feature modules
-    auth/
+    posts/
       index.ts      # Elysia controller (route definitions)
       model.ts      # TypeBox validation schemas & feature enums
       service.ts    # Core business logic
@@ -39,10 +39,10 @@ src/
 ```ts
 // src/app.ts
 import { Elysia } from 'elysia';
-import { auth } from './routes/auth';
+import { posts } from './routes/posts';
 
 export const app = new Elysia()
-  .use(auth);
+  .use(posts);
 
 // src/index.ts
 import { app } from './app';
@@ -60,23 +60,26 @@ Every feature folder under `src/routes/<feature>/` must contain `index.ts`, `mod
 * Declare **only** a single exported Elysia instance using `export const <feature> = new Elysia({ prefix: '/<feature>' })` and chain its routes (`.get()`, `.post()`, etc.).
 * **Strict Prohibitions:** Do **NOT** declare any other `const`, `function`, or `type` / `interface` inside `index.ts`. Delegate all logic to `service.ts` and schemas to `model.ts`.
 
-**Example (`src/routes/auth/index.ts`):**
+**Example (`src/routes/posts/index.ts`):**
 
 ```ts
 import { Elysia } from 'elysia';
-import { AuthModel } from './model';
-import { Auth } from './service';
+import { PostsModel } from './model';
+import { Posts } from './service';
 
-export const auth = new Elysia({ prefix: '/auth' })
-  .post('/sign-in', ({ body }) => Auth.signIn(body), {
-    body: AuthModel.signInBody,
+export const posts = new Elysia({ prefix: '/posts' })
+  .post('/', ({ body }) => Posts.create(body), {
+    body: PostsModel.createBody,
     response: {
-      200: AuthModel.signInResponse,
-      401: AuthModel.errorState,
+      200: PostsModel.postResponse,
+      400: PostsModel.errorState,
     },
   })
-  .post('/logout', ({ headers }) => Auth.logout(headers.authorization), {
-    response: AuthModel.logoutResponse,
+  .get('/:slug', ({ params }) => Posts.getBySlug(params.slug), {
+    response: {
+      200: PostsModel.postResponse,
+      404: PostsModel.errorState,
+    },
   });
 
 ```
@@ -84,35 +87,35 @@ export const auth = new Elysia({ prefix: '/auth' })
 ### B. Model (`routes/<feature>/model.ts`)
 
 * Define all TypeBox schemas for the feature as properties inside a single exported object: `export const <Feature>Model = { ... }`.
-* If the feature requires enums, declare a single `const enums = { ... }` above the model object and spread/include it inside `<Feature>Model`.
+* If the feature requires enums, declare a single `const enums = { ... }` above the model object and include it inside `<Feature>Model`.
 * **Strict Prohibitions:**
 * Do **NOT** declare any `function` inside `model.ts`.
 * Do **NOT** declare any other `const` besides `enums` and `<Feature>Model`.
-* Keep `type` declarations to an absolute minimum—only define a `type` if strictly necessary (e.g., via `typeof <Feature>Model.signInBody.static` when needed by services). Omit unnecessary types.
+* Keep `type` declarations to an absolute minimum—only define a `type` if strictly necessary (e.g., via `typeof <Feature>Model.createBody.static` when needed by services). Omit unnecessary types.
 
 
 
-**Example (`src/routes/auth/model.ts`):**
+**Example (`src/routes/posts/model.ts`):**
 
 ```ts
 import { t } from 'elysia';
 
 const enums = {
-  roles: t.Union([t.Literal('admin'), t.Literal('user')]),
+  status: t.Union([t.Literal('draft'), t.Literal('published')]),
 };
 
-export const AuthModel = {
+export const PostsModel = {
   enums,
-  signInBody: t.Object({
-    email: t.String({ format: 'email' }),
-    password: t.String({ minLength: 8 }),
+  createBody: t.Object({
+    title: t.String({ minLength: 3 }),
+    content: t.String(),
+    status: enums.status,
   }),
-  signInResponse: t.Object({
-    token: t.String(),
-    role: enums.roles,
-  }),
-  logoutResponse: t.Object({
-    success: t.Boolean(),
+  postResponse: t.Object({
+    id: t.String(),
+    slug: t.String(),
+    title: t.String(),
+    status: enums.status,
   }),
   errorState: t.Object({
     message: t.String(),
@@ -120,34 +123,29 @@ export const AuthModel = {
 };
 
 
-export type SignInInput = typeof AuthModel.signInBody.static;
+export type CreatePostInput = typeof PostsModel.createBody.static;
 
 ```
 
 ### C. Service (`routes/<feature>/service.ts`)
 
-* Encapsulate all feature business logic as shorthand methods inside a single exported object: `export const <Feature> = { ... }` (e.g., `export const Auth = { ... }`).
-* Internal `const` declarations at the top of the file are allowed (following core TypeScript vertical grouping rules).
+* Encapsulate all feature business logic as shorthand methods inside a single exported object: `export const <Feature> = { ... }` (e.g., `export const Posts = { ... }`).
+* Only dynamic `camelCase` constants are allowed at the top of `service.ts` (fixed `SCREAMING_SNAKE_CASE` constants must live in `src/lib/constants.ts` or `src/lib/utils`).
 * **Strict Prohibitions:** Do **NOT** declare top-level `function` helpers inside `service.ts`. If you need reusable helpers or complex queries, extract them to `src/lib/utils` or `repository.ts`.
 
-**Example (`src/routes/auth/service.ts`):**
+**Example (`src/routes/posts/service.ts`):**
 
 ```ts
-import { AuthRepo } from './repository';
-import { type SignInInput } from './model';
+import { PostsRepo } from './repository';
+import { type CreatePostInput } from './model';
 
-const TOKEN_TTL_SECONDS = 3600;
-
-export const Auth = {
-  async signIn(input: SignInInput) {
-    const user = await AuthRepo.findByEmail(input.email);
-    return {
-      token: `${user.id}_${TOKEN_TTL_SECONDS}`,
-      role: user.role,
-    };
+export const Posts = {
+  async create(input: CreatePostInput) {
+    const slug = input.title.toLowerCase().trim().replace(/\s+/g, '-');
+    return PostsRepo.insert({ ...input, slug });
   },
-  async logout(token?: string) {
-    return { success: Boolean(token) };
+  async getBySlug(slug: string) {
+    return PostsRepo.findBySlug(slug);
   },
 };
 
@@ -156,17 +154,21 @@ export const Auth = {
 ### D. Repository (`routes/<feature>/repository.ts` — Optional)
 
 * Use `repository.ts` only when a feature needs complex or specific database queries beyond basic CRUD handled in `service.ts`.
-* Follow the exact same object-method pattern as `service.ts`: `export const <Feature>Repo = { ... }` (e.g., `export const AuthRepo = { ... }`), with no top-level `function` declarations.
+* Follow the exact same object-method pattern as `service.ts`: `export const <Feature>Repo = { ... }` (e.g., `export const PostsRepo = { ... }`), with no top-level `function` declarations.
 
-**Example (`src/routes/auth/repository.ts`):**
+**Example (`src/routes/posts/repository.ts`):**
 
 ```ts
 import { db } from '../../lib/db';
+import { type CreatePostInput } from './model';
 
-export const AuthRepo = {
-  async findByEmail(email: string) {
-    return db.query.users.findFirst({
-      where: (users, { eq }) => eq(users.email, email),
+export const PostsRepo = {
+  async insert(data: CreatePostInput & { slug: string }) {
+    return db.posts.create({ data });
+  },
+  async findBySlug(slug: string) {
+    return db.query.posts.findFirst({
+      where: (posts, { eq }) => eq(posts.slug, slug),
     });
   },
 };
